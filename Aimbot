@@ -1,0 +1,62 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local localPlayer = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local aimbotEnabled = false
+local aimRadius = 150 -- Pixel-Radius fürs Targeting
+
+-- FOV Kreis (optional visual)
+local fovCircle = Drawing.new("Circle")
+fovCircle.Radius = aimRadius
+fovCircle.Thickness = 1
+fovCircle.Color = Color3.fromRGB(255, 255, 0)
+fovCircle.Filled = false
+fovCircle.Visible = true
+
+-- Toggle Aimbot mit Taste F
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		aimbotEnabled = not aimbotEnabled
+		print("[Aimbot] Toggled:", aimbotEnabled)
+	end
+end)
+
+-- Hilfsfunktion: Nächsten Gegner im FOV finden
+local function getClosestTarget()
+	local closestPlayer = nil
+	local shortestDistance = aimRadius
+	local mousePos = UserInputService:GetMouseLocation()
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= localPlayer and player.Character and player.Character:FindFirstChild("Head") then
+			local head = player.Character.Head
+			local screenPos, onScreen = camera:WorldToViewportPoint(head.Position)
+			if onScreen then
+				local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+				if dist < shortestDistance then
+					shortestDistance = dist
+					closestPlayer = player
+				end
+			end
+		end
+	end
+	return closestPlayer
+end
+
+-- Kameraausrichtung
+RunService.RenderStepped:Connect(function()
+	local mousePos = UserInputService:GetMouseLocation()
+	fovCircle.Position = Vector2.new(mousePos.X, mousePos.Y)
+
+	if aimbotEnabled then
+		local target = getClosestTarget()
+		if target and target.Character and target.Character:FindFirstChild("Head") then
+			local headPos = target.Character.Head.Position
+			camera.CFrame = CFrame.new(camera.CFrame.Position, headPos)
+		end
+	end
+end)
